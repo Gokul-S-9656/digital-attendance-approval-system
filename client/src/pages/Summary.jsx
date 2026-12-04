@@ -14,7 +14,7 @@ export default function Summary({ code, summary, reached, onDone }) {
   return (
     <div className="card h-fit border-purple-300 bg-purple-50">
       <h2 className="mb-2 font-semibold">AI summary <span className="text-xs font-normal text-slate-500">(HOD / Coordinator only)</span></h2>
-      {summary?.status === 'ok' && <><pre className="whitespace-pre-wrap font-sans text-sm">{summary.content}</pre><p className="mt-2 text-xs text-slate-500">Generated {fmt(summary.created_at)} from stored data only. Always check the original application.</p></>}
+      {summary?.status === 'ok' && <><pre className="whitespace-pre-wrap font-sans text-sm">{summary.content}</pre><p className="mt-2 text-xs text-slate-500">{summary.model === 'rule-based fallback' ? 'Rule-based summary (AI unavailable)' : 'AI summary'} generated {fmt(summary.created_at)} from stored data only. Always check the original application.</p></>}
       {summary?.status === 'error' && <ErrorBox error={`AI summary failed: ${summary.error}. The application still works - review the original details.`} />}
       {!summary && <p className="text-sm text-slate-600">{reached ? 'No summary yet.' : 'A summary is generated when the application reaches the HOD.'}</p>}
       <ErrorBox error={err} />

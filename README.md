@@ -113,4 +113,5 @@ Workflows are defined once in `server/workflows.js` (ordered stage lists) and ru
   (config-driven engine, append-only history, backend-enforced permissions) came from the spec, and behaviour was verified with an
   end-to-end smoke script (`npm run smoke`) rather than by trusting the generated code.
 - AI output is advisory: the letter is editable before submission and the summary always sits beside the original application.
-- **Not verified**: live Anthropic calls. No API key was available in the test environment, so the AI paths were only tested for graceful failure.
+- **Fallbacks**: if the Claude API is unavailable (no key, quota reached, network error) the letter step uses a fixed template that only re-uses the student's own words, and the HOD/Coordinator summary is built by a rule-based formatter from stored data. Both are labelled in the UI so nobody mistakes them for AI output (`server/fallback.js`).
+- **Not verified**: live Anthropic calls. The workspace API usage limit was reached during the build, so only the fallback path was exercised.

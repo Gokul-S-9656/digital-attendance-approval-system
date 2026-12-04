@@ -13,6 +13,7 @@ export default function Letter() {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState(false);
+  const [source, setSource] = useState('');
 
   useEffect(() => {
     if (!code) return;
@@ -24,7 +25,7 @@ export default function Letter() {
 
   const generate = async () => {
     setBusy('gen'); setErr('');
-    try { const r = await api('/letters/generate', { method: 'POST', body: { type, description } }); setLetter(r.letter_text); }
+    try { const r = await api('/letters/generate', { method: 'POST', body: { type, description } }); setLetter(r.letter_text); setSource(r.source); }
     catch (e) { setErr(e.message); }
     setBusy('');
   };
@@ -65,6 +66,7 @@ export default function Letter() {
       </div>
       <div className="card space-y-2">
         <label className="label">Permission letter (edit freely before submitting)</label>
+        {source === 'template' && <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">AI is unavailable right now, so a standard template was used with your own words. Please review and edit it before submitting.</p>}
         <textarea className="input font-serif" rows={14} value={letter} onChange={(e) => setLetter(e.target.value)} placeholder="Generate with AI above, or type your letter here." />
       </div>
       <ErrorBox error={err} />

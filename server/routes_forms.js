@@ -23,7 +23,8 @@ forms.post('/letters/generate', student, wrap(async (req, res) => {
   if (!['blue', 'yellow'].includes(type)) throw httpErr(400, 'Type must be blue or yellow');
   if (description.length < 10) throw httpErr(400, 'Please describe your situation in a sentence or two');
   try {
-    res.json({ letter_text: await generateLetter({ student: req.user, type, description }) });
+    const r = await generateLetter({ student: req.user, type, description });
+    res.json({ letter_text: r.text, source: r.source });
   } catch (e) {
     console.warn('[ai] letter generation failed -', e?.message);
     res.status(502).json({ error: `AI letter generation is unavailable right now (${String(e?.message || e).slice(0, 160)}). You can type the letter yourself and still submit.` });

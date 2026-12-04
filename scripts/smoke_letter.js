@@ -4,7 +4,9 @@ export async function letterPart({ alex, gokul, ste, vin, check, act }, st) {
   let r = await alex.post('/letters', { type: 'blue', description: 'I had fever', letter_text: letterText });
   const pl1 = r.j.code;
   check('letter created PL-0001', pl1 === 'PL-0001', JSON.stringify(r));
-  check('AI failure is graceful (502 w/ message, no crash)', (await alex.post('/letters/generate', { type: 'blue', description: 'I had a fever for two days' })).s === 502);
+  const gen = await alex.post('/letters/generate', { type: 'blue', description: 'I had a fever for two days' });
+  check('letter generation never fails: AI or template fallback', gen.s === 200 && ['ai', 'template'].includes(gen.j.source) && /2548403/.test(gen.j.letter_text), JSON.stringify(gen.j).slice(0, 200));
+  check('fallback letter keeps the student own words only', gen.j.source !== 'template' || gen.j.letter_text.includes('I had a fever for two days'));
   check('student submits letter', (await alex.post(`/apps/${pl1}/submit`)).s === 200);
   check('other student cannot see my letter', (await gokul.get(`/apps/${pl1}`)).s === 404);
   check('HOD cannot act before Stephen (not current stage)', (await act(vin, pl1, 'approve')).s === 403);

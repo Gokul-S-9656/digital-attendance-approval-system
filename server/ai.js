@@ -5,12 +5,13 @@ import { db } from './db.js';
 import { WORKFLOWS } from './workflows.js';
 import { getApp, getUser, rowsOf, participantsOf, historyOf, nowIso } from './data.js';
 import { deadlineInfo } from './deadline.js';
+import { templateLetter, ruleSummary } from './fallback.js';
 
 let client = null;
 const getClient = () => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key || key.startsWith('your-')) throw new Error('ANTHROPIC_API_KEY is not set in .env');
-  return (client ??= new Anthropic({ apiKey: key }));
+  return (client ??= new Anthropic({ apiKey: key, maxRetries: 0, timeout: 20000 }));
 };
 
 async function ask(model, system, user, maxTokens) {
@@ -33,7 +34,13 @@ export async function generateLetter({ student, type, description }) {
     'Output only the letter text, no commentary and no markdown.',
   ].join(' ');
   const prompt = `Student name: ${student.name}\nRegister number: ${student.username}\nPurpose: permission for ${form}\n\nStudent's own description:\n"""\n${description}\n"""`;
-  return ask(process.env.MODEL_SONNET, system, prompt, 900);
+  try {
+    return { text: await ask(process.env.MODEL_SONNET, system, prompt, 900), source: 'ai' };
+  } catch (e) {
+    // AI unavailable: fall back to a fixed template that only re-uses the student's own words.
+    console.warn('[ai] letter fallback used -', String(e?.message || e).slice(0, 200));
+    return { text: templateLetter({ student, type, description }), source: 'template' };
+  }
 }
 
 function collect(kind, app) {
@@ -78,9 +85,10 @@ export async function generateSummary(kind, code) {
     return { ok: true };
   } catch (e) {
     const msg = String(e?.message || e).slice(0, 300);
-    console.warn('[ai] summary failed for', code, '-', msg);
-    ins.run(code, 'error', null, msg, process.env.MODEL_HAIKU || null, nowIso());
-    return { ok: false, error: msg };
+    console.warn('[ai] summary fallback used for', code, '-', msg);
+    // AI unavailable: store a rule-based summary built only from the stored data (clearly labelled).
+    ins.run(code, 'ok', ruleSummary(data, missing), null, 'rule-based fallback', nowIso());
+    return { ok: true, fallback: true };
   }
 }
 
