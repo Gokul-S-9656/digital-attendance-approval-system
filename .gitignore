@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+data.db
+data.db-shm
+data.db-wal
+
+smoke.db
+smoke.db-shm
+smoke.db-wal

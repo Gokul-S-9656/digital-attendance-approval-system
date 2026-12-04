@@ -1,0 +1,43 @@
+export async function bluePart({ alex, gokul, ste, vin, day, t1, t2, check, act, ymd }, st) {
+  console.log('--- blue form ---');
+  let r = await alex.post('/blue', { letter_code: st.pl2 });
+  const blu = r.j.code;
+  check('blue form created BLU-0001', blu === 'BLU-0001');
+  const teachers = (await alex.get('/people/teachers')).j;
+  const tid = (u) => teachers.find((t) => t.username === u).id;
+  const form = { programme: 'Class A', reason: 'Fever', absence_date: ymd(-4), resumption_date: ymd(-1), rows: [
+    { subject: 'Maths', teacher_id: tid('demo.teacher1'), period: 'P1' }, { subject: 'Physics', teacher_id: tid('demo.teacher2'), period: 'P2' }] };
+  r = await alex.put(`/blue/${blu}`, form);
+  check('total days auto-calculated server-side (3)', r.j.total_days === 3, JSON.stringify(r));
+  check('bad resumption (before absence) rejected', (await alex.put(`/blue/${blu}`, { ...form, resumption_date: ymd(-9) })).s === 400);
+  check('another student cannot edit my form', (await gokul.put(`/blue/${blu}`, form)).s === 404);
+  check('submit blue form', (await alex.post(`/apps/${blu}/submit`)).s === 200);
+  check('cannot edit after submit', (await alex.put(`/blue/${blu}`, form)).s === 409);
+  check('Stephen cannot jump ahead of subject teachers', (await act(ste, blu, 'approve')).s === 403);
+  check('teacher1 inbox has BLU', (await t1.get('/dashboard/inbox')).j.items.some((i) => i.code === blu));
+  check('Stephen inbox does not have BLU yet', !(await ste.get('/dashboard/inbox')).j.items.some((i) => i.code === blu));
+  check('teacher1 approves own rows', (await act(t1, blu, 'approve')).s === 200);
+  check('teacher1 cannot approve twice', (await act(t1, blu, 'approve')).s === 403);
+  r = await alex.get(`/apps/${blu}`);
+  check('still at subject stage (teacher2 pending)', r.j.app.current_seq === 1 && r.j.rows.find((x) => x.subject === 'Physics').row_status === 'pending');
+  check('teacher2 rejects own row -> returned to student', (await act(t2, blu, 'reject', 'Wrong period')).s === 200);
+  r = await alex.get(`/apps/${blu}`);
+  check('blue form returned', r.j.app.status === 'returned' && r.j.permissions.can_edit === true);
+  check('student edits + resubmits', (await alex.put(`/blue/${blu}`, form)).s === 200 && (await alex.post(`/apps/${blu}/submit`)).s === 200);
+  r = await alex.get(`/apps/${blu}`);
+  check('rows reset to pending on resubmission', r.j.rows.every((x) => x.row_status === 'pending') && r.j.app.round === 2);
+  await act(t1, blu, 'approve'); await act(t2, blu, 'approve');
+  check('HOD cannot skip class teacher; Stephen approves', (await act(vin, blu, 'approve')).s === 403 && (await act(ste, blu, 'approve')).s === 200);
+  check('HOD can request summary endpoint (no crash)', (await vin.post(`/apps/${blu}/summary`)).s === 200);
+  r = await vin.get(`/apps/${blu}`);
+  check('HOD sees summary object (status error is fine without API key)', r.j.summary && ['ok', 'error'].includes(r.j.summary.status), JSON.stringify(r.j.summary));
+  check('Stephen cannot request summary', (await ste.post(`/apps/${blu}/summary`)).s === 403);
+  check('Stephen detail has no summary', (await ste.get(`/apps/${blu}`)).j.summary === undefined);
+  check('Coordinator cannot approve before HOD', (await act(day, blu, 'approve')).s === 403);
+  check('HOD rejects -> back to Stephen', (await act(vin, blu, 'reject', 'Check dates')).s === 200 && (await alex.get(`/apps/${blu}`)).j.app.current_seq === 2);
+  await act(ste, blu, 'approve'); await act(vin, blu, 'approve');
+  check('Coordinator final approval', (await act(day, blu, 'approve')).s === 200);
+  r = await alex.get(`/apps/${blu}`);
+  check('blue COMPLETED', r.j.app.status === 'completed' && r.j.stages.every((s) => s.status === 'approved'));
+  check('history has resubmission + rejections', r.j.history.some((h) => h.decision === 'resubmitted') && r.j.history.filter((h) => h.decision === 'rejected').length >= 2);
+}
